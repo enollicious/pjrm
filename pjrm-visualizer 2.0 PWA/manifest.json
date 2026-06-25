@@ -1,0 +1,22 @@
+{
+  "name": "PJRM Visualizer",
+  "short_name": "PJRM",
+  "description": "Peta interaktif lokasi Program Jualan Rahmah Madani (PJRM) oleh KPDN.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%233B82F6' d='M256 0C114.6 0 0 114.6 0 256s114.6 256 256 256s256-114.6 256-256S397.4 0 256 0zM256 128a80 80 0 1 1 0 160 80 80 0 1 1 0-160zM128 384c0-44.2 71.6-80 128-80s128 35.8 128 80v16c0 17.7-14.3 32-32 32H160c-17.7 0-32-14.3-32-32v-16z'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%233B82F6' d='M256 0C114.6 0 0 114.6 0 256s114.6 256 256 256s256-114.6 256-256S397.4 0 256 0zM256 128a80 80 0 1 1 0 160 80 80 0 1 1 0-160zM128 384c0-44.2 71.6-80 128-80s128 35.8 128 80v16c0 17.7-14.3 32-32 32H160c-17.7 0-32-14.3-32-32v-16z'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

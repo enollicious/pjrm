@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Peta interaktif lokasi Program Jualan Rahmah Madani (PJRM) oleh KPDN. Cari jualan berhampiran, lihat status, masa, dan navigasi terus.">
+    <title>PJRM Visualizer – Peta Jualan Rahmah Madani</title>
+    
+    <!-- Google Fonts - Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome untuk ikon moden -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Leaflet.js CSS untuk Peta -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- Fail CSS Utama -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#111827">
+</head>
+<body class="dark-mode">
+
+    <!-- Header / Navigasi Utama -->
+    <header class="app-header">
+        <div class="logo-area">
+            <div class="logo-icon">
+                <i class="fa-solid fa-map-location-dot"></i>
+            </div>
+            <div class="logo-text">
+                <h1>PJRM <span>Visualizer</span></h1>
+                <p class="header-subtitle">Program Jualan Rahmah Madani (KPDN)</p>
+            </div>
+        </div>
+        
+        <div class="header-actions">
+            <button id="btn-update-info" class="btn-action-secondary" title="Panduan Kemas Kini Data">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span class="btn-text-desktop">Kemas Kini Data</span>
+            </button>
+            <div class="data-badge">
+                <span class="dot-indicator pulse"></span>
+                <span class="badge-text">Live: <strong id="lbl-total-data">1,236</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Modal Panduan Kemas Kini Data -->
+    <div id="update-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Kemas Kini Data Langsung (KPDN)</h2>
+                <button id="btn-close-modal" class="btn-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Aplikasi ini membaca data daripada fail <code>data.js</code> secara tempatan untuk mengelakkan isu sekatan CORS pelayar web.</p>
+                <p>Untuk mendapatkan senarai program Jualan Rahmah yang paling terkini secara terus daripada portal KPDN, sila jalankan fail arahan berikut:</p>
+                
+                <div class="code-box">
+                    <pre>powershell -ExecutionPolicy Bypass -File update_data.ps1</pre>
+                    <button id="btn-copy-code" class="btn-copy" title="Salin Arahan"><i class="fa-regular fa-copy"></i></button>
+                </div>
+                
+                <div class="alert-info">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>Skrip di atas akan secara automatik bersambung dengan KPDN, mendapatkan token sesi terkini, memuat turun data (~1200+ lokasi) dan mengemaskini fail <code>data.js</code> anda.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================
+         Main Container
+         data-active-tab digunakan oleh JS untuk mobile tab switching
+         ===================================================== -->
+    <main class="app-container" id="app-container" data-active-tab="map">
+        
+        <!-- ==================== SIDEBAR / TAB: FILTER ==================== -->
+        <aside class="sidebar-panel panel-filter" id="panel-filter" data-panel="filter">
+
+            <!-- Kad Geolokasi Pengguna -->
+            <section class="card user-location-card">
+                <div class="card-header">
+                    <h3><i class="fa-solid fa-compass"></i> Kedudukan Anda</h3>
+                </div>
+                <div class="card-body">
+                    <div id="loc-status" class="loc-status-text">Lokasi belum dikesan. Sila klik butang di bawah.</div>
+                    <div id="loc-details" class="loc-details hidden">
+                        <span class="coord-badge"><i class="fa-solid fa-location-crosshairs"></i> Lat: <span id="val-lat">-</span></span>
+                        <span class="coord-badge"><i class="fa-solid fa-location-crosshairs"></i> Lng: <span id="val-lng">-</span></span>
+                    </div>
+                    <button id="btn-get-location" class="btn-primary-glow w-full">
+                        <i class="fa-solid fa-location-dot"></i> Kesan Lokasi Semasa
+                    </button>
+                </div>
+            </section>
+
+            <!-- Penapis Tarikh -->
+            <section class="card date-filter-card" id="date-filter-card">
+                <div class="card-header">
+                    <h3><i class="fa-solid fa-calendar-day"></i> Penapis Tarikh</h3>
+                    <span class="today-label" id="today-label"></span>
+                </div>
+                <div class="card-body">
+                    <!-- Butang mod tarikh -->
+                    <div class="date-mode-group" id="date-mode-group">
+                        <button class="date-mode-btn active" data-mode="today" id="dmbtn-today">
+                            <i class="fa-solid fa-sun"></i> Hari Ini
+                        </button>
+                        <button class="date-mode-btn" data-mode="pick" id="dmbtn-pick">
+                            <i class="fa-solid fa-calendar"></i> Tarikh Lain
+                        </button>
+                        <button class="date-mode-btn" data-mode="all" id="dmbtn-all">
+                            <i class="fa-solid fa-calendar-days"></i> Semua
+                        </button>
+                    </div>
+                    <!-- Date picker (tersembunyi sehingga "Tarikh Lain" dipilih) -->
+                    <div id="custom-date-wrapper" class="custom-date-wrapper hidden">
+                        <label for="inp-custom-date"><i class="fa-solid fa-calendar-check"></i> Pilih Tarikh</label>
+                        <input type="date" id="inp-custom-date">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Panel Carian & Penapisan -->
+            <section class="card filter-card">
+                <div class="card-header">
+                    <h3><i class="fa-solid fa-sliders"></i> Tapisan &amp; Penapis</h3>
+                </div>
+                <div class="card-body flex-col gap-4">
+                    
+                    <!-- Carian Teks -->
+                    <div class="filter-group">
+                        <label for="txt-search"><i class="fa-solid fa-magnifying-glass"></i> Cari Lokasi / Parlimen / DUN</label>
+                        <input type="text" id="txt-search" placeholder="Contoh: Giant, Pulai, Kempas...">
+                    </div>
+
+                    <!-- Tapisan Negeri -->
+                    <div class="filter-group">
+                        <label for="sel-state"><i class="fa-solid fa-map"></i> Negeri</label>
+                        <select id="sel-state">
+                            <option value="">Semua Negeri</option>
+                        </select>
+                    </div>
+
+                    <!-- Tapisan Status Jualan -->
+                    <div class="filter-group">
+                        <label><i class="fa-solid fa-clock"></i> Status Jualan</label>
+                        <div class="checkbox-group">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-status-ongoing" checked>
+                                <span class="checkmark chk-ongoing"></span>
+                                Sedang Berlangsung
+                            </label>
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-status-upcoming" checked>
+                                <span class="checkmark chk-upcoming"></span>
+                                Bakal Berlangsung
+                            </label>
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-status-ended">
+                                <span class="checkmark chk-ended"></span>
+                                Tamat
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Tapisan Jenis Jualan (Model Type) -->
+                    <div class="filter-group">
+                        <label><i class="fa-solid fa-store"></i> Jenis Jualan</label>
+                        <div class="checkbox-group">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-type-premis" checked>
+                                <span class="checkmark"></span>
+                                Premis (Kedai)
+                            </label>
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-type-premium" checked>
+                                <span class="checkmark"></span>
+                                Premium
+                            </label>
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="chk-type-bergerak" checked>
+                                <span class="checkmark"></span>
+                                Bergerak (Lori/Jualan Bas)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Radius/Julat Jarak -->
+                    <div class="filter-group disabled" id="div-distance-filter">
+                        <div class="flex-row justify-between">
+                            <label for="rng-distance"><i class="fa-solid fa-circle-dot"></i> Jarak Maksimum</label>
+                            <span id="lbl-distance-value" class="distance-value">Semua</span>
+                        </div>
+                        <input type="range" id="rng-distance" min="5" max="100" step="5" value="100" disabled>
+                        <span class="range-labels">
+                            <span>5km</span>
+                            <span>50km</span>
+                            <span>100km+</span>
+                        </span>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- Statistik Panel -->
+            <section class="card stats-card">
+                <div class="card-body stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-num" id="stat-total">0</span>
+                        <span class="stat-lbl">Dipadankan</span>
+                    </div>
+                    <div class="stat-item text-green">
+                        <span class="stat-num" id="stat-ongoing">0</span>
+                        <span class="stat-lbl">Sedang Berlangsung</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mobile-only: Butang Paparkan Keputusan -->
+            <button class="btn-show-results mobile-only" id="btn-show-results">
+                <i class="fa-solid fa-list-ul"></i> Lihat Senarai Lokasi
+            </button>
+
+        </aside>
+
+        <!-- ==================== MAP PANEL ==================== -->
+        <section class="map-panel panel-map" id="panel-map" data-panel="map">
+            <div id="map"></div>
+        </section>
+
+        <!-- ==================== LIST PANEL ==================== -->
+        <section class="list-panel panel-list" id="panel-list" data-panel="list">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-list-ul"></i> Senarai Lokasi Terdekat</h2>
+                <span class="sort-indicator" id="sort-info">Isihan: Abjad (Lokasi tidak dikesan)</span>
+            </div>
+            
+            <div class="locations-list" id="locations-list">
+                <div class="loading-placeholder">
+                    <div class="spinner"></div>
+                    <p>Memuatkan senarai data jualan...</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =====================================================
+         Mobile Bottom Navigation Bar
+         Hanya dipaparkan pada skrin mudah alih (mobile)
+         ===================================================== -->
+    <nav class="mobile-nav" id="mobile-nav" role="navigation" aria-label="Navigasi utama">
+
+        <!-- Tab: Peta -->
+        <button class="mobile-nav-btn active" id="nav-map" data-target="map" aria-label="Paparan Peta" aria-pressed="true">
+            <i class="fa-solid fa-map"></i>
+            <span>Peta</span>
+        </button>
+
+        <!-- Tab: Senarai Lokasi -->
+        <button class="mobile-nav-btn" id="nav-list" data-target="list" aria-label="Senarai Lokasi" aria-pressed="false">
+            <i class="fa-solid fa-list-ul"></i>
+            <span>Senarai</span>
+            <span class="nav-badge" id="nav-badge-list">0</span>
+        </button>
+
+        <!-- Tab: Penapis -->
+        <button class="mobile-nav-btn" id="nav-filter" data-target="filter" aria-label="Penapis" aria-pressed="false">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Penapis</span>
+            <span class="nav-badge nav-badge-active hidden" id="nav-badge-filter">!</span>
+        </button>
+
+    </nav>
+
+    <!-- Leaflet.js Javascript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Data Tempatan -->
+    <script src="data.js"></script>
+    
+    <!-- Logik Aplikasi Utama -->
+    <script src="app.js"></script>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+</body>
+</html>
